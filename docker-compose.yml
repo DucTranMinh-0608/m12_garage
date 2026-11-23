@@ -1,0 +1,42 @@
+# Mở hầm B2: `docker compose up -d` (GUI) hoặc `docker compose --profile headless up -d garage-headless`.
+x-garage: &garage
+  build: .
+  image: m12-garage:harmonic
+  init: true
+  # host network + ipc: gz-transport và X11 dùng chung với máy chủ.
+  network_mode: host
+  ipc: host
+  # Chạy bằng UID máy chủ để file ghi ra (world đã lưu) không thuộc root.
+  user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+  environment:
+    HOME: /tmp
+  volumes:
+    - ./models:/garage/models:ro
+    - ./worlds:/garage/worlds
+    - ./config:/garage/config:ro
+
+services:
+  garage:
+    <<: *garage
+    container_name: m12-garage
+    group_add:
+      - "${VIDEO_GID:-44}"
+      - "${RENDER_GID:-990}"
+    devices:
+      - /dev/dri:/dev/dri
+    environment:
+      HOME: /tmp
+      DISPLAY: "${DISPLAY:-:0}"
+      QT_X11_NO_MITSHM: "1"
+    volumes:
+      - ./models:/garage/models:ro
+      - ./worlds:/garage/worlds
+      - ./config:/garage/config:ro
+      - /tmp/.X11-unix:/tmp/.X11-unix:ro
+    command: gz sim -v 3 --gui-config /garage/config/gui.config parking.sdf
+
+  garage-headless:
+    <<: *garage
+    container_name: m12-garage-headless
+    profiles: [headless]
+    command: gz sim -s -r -v 3 parking.sdf
