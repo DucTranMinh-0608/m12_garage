@@ -1,0 +1,12 @@
+# QoS khi phát lại rosbag (ros2 bag play --qos-profile-overrides-path), ROADMAP bài học 8.
+# /tf_static và /robot_description chỉ phát một lần lúc đầu: phải "latched" (transient_local) để node
+# khởi động sau vẫn nhận được (TF tĩnh base_footprint -> base_link -> lidar_link, odom -> wheel_odom).
+/tf_static:
+  history: keep_all
+  reliability: reliable
+  durability: transient_local
+/robot_description:
+  history: keep_last
+  depth: 1
+  reliability: reliable
+  durability: transient_local

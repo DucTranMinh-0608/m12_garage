@@ -1,0 +1,10 @@
+# Bản đồ bàn giao hầm B2 (slam/docs/ROADMAP.md Phase 4). Khung map = world Gazebo (D6).
+# slam_toolbox sync trên bag survey_3; kết quả slam/results/survey_3_p4 (ngoài git).
+# origin đã trừ nửa ô so với /map của slam_toolbox (bài học 24). Chọn bởi export_map.py.
+image: b2_garage.pgm
+mode: trinary
+resolution: 0.05
+origin: [-0.071079, -0.070131, 0.000000]
+negate: 0
+occupied_thresh: 0.65
+free_thresh: 0.196

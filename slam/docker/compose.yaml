@@ -1,0 +1,38 @@
+# Container cho phần SLAM hầm B2 (ROADMAP D1). File riêng, không thay docker-compose.yml gốc.
+#
+# Nên chạy qua slam/docker/run.sh: script đặt sẵn UID/GID, nhóm GPU, DISPLAY, XAUTHORITY.
+#   slam/docker/run.sh build                      # build image (lần đầu cần mạng, ~10–20 phút)
+#   slam/docker/run.sh ros2 launch m12_slam localization.launch.py
+#
+# - network_mode/ipc host: ROS 2 (DDS), gz-transport và X11 dùng chung với máy chủ, nên node chạy
+#   native (ví dụ Nav2) thấy topic trong container và ngược lại, nếu cùng ROS_DOMAIN_ID.
+# - pid host: launch kiểm "đã có gz sim cùng GZ_PARTITION" thấy được cả tiến trình ngoài container
+#   (kể cả container hầm gốc, cũng dùng partition m12_garage).
+# - Chạy bằng UID máy chủ: file ghi ra (bản đồ, bag, build_docker/) không thuộc root.
+name: m12-slam
+
+services:
+  slam:
+    build: .
+    image: m12-slam:jazzy
+    network_mode: host
+    ipc: host
+    pid: host
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    group_add:
+      - "${VIDEO_GID:-44}"
+      - "${RENDER_GID:-990}"
+    devices:
+      - /dev/dri:/dev/dri
+    environment:
+      DISPLAY: "${DISPLAY:-}"
+      XAUTHORITY: /tmp/.m12_xauth
+      QT_X11_NO_MITSHM: "1"
+      ROS_DOMAIN_ID: "${ROS_DOMAIN_ID:-0}"
+      GZ_PARTITION: "${GZ_PARTITION:-}"
+      M12_SKIP_BUILD: "${M12_SKIP_BUILD:-0}"
+    volumes:
+      - ../..:/m12_garage
+      - /tmp/.X11-unix:/tmp/.X11-unix:ro
+      - "${M12_XAUTH:-/dev/null}:/tmp/.m12_xauth:ro"
+    working_dir: /m12_garage/slam

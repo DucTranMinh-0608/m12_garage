@@ -1,0 +1,60 @@
+# Tham số slam_toolbox (2.8.5) chế độ LOCALIZATION cho m12_robot trong hầm B2 (Phase 5, D7).
+#
+# File này CHỈ chứa phần khác chế độ mapping. Launch nạp hai file theo thứ tự
+#   config/slam_mapping.yaml -> config/slam_localization.yaml
+# nên mọi tham số khớp scan (smear 0,02, bước góc tinh 0,05°, scan_buffer_size 40...) giống hệt lúc lập
+# bản đồ (ROADMAP bài học 25). Không chép lại để hai chế độ không lệch nhau khi chỉnh.
+#
+# Khi nạp posegraph, slam_toolbox áp lại tham số ROS lên Mapper đã đọc từ file (SMapper::configure), nên
+# tham số ở đây và trong slam_mapping.yaml thắng tham số đã lưu trong posegraph.
+#
+# Launch (launch/slam_toolbox.launch.py, slam_mode:=localization) đặt thêm:
+#   map_file_name    đường dẫn posegraph không có đuôi, mặc định $M12_GARAGE_ROOT/slam/maps/b2_garage
+#   map_start_pose   [x, y, yaw] của base_footprint ở khung map (= world, D6) lúc bắt đầu. slam_toolbox
+#                    bắt buộc có tham số này (hoặc map_start_at_dock) mới nạp posegraph.
+# Đặt lại vị trí khi đang chạy: phát geometry_msgs/PoseWithCovarianceStamped lên /initialpose (nút
+# "2D Pose Estimate" của rviz). slam_toolbox chỉ đọc x, y, yaw; bỏ qua hiệp phương sai và frame_id
+# (luôn hiểu là khung map).
+#
+# Cách hoạt động (đọc từ mã nguồn 2.8.5, ghi ở slam/docs/acceptance/phase5.md):
+#   - scan đầu tiên sau khi đặt vị trí được khớp với đỉnh gần nhất của bản đồ (cửa sổ
+#     correlation_search_space_dimension, ±20°), rồi nối với các chuỗi scan bản đồ ở gần (trong 1,5 m,
+#     chuỗi >= loop_match_minimum_chain_size scan) và thử khép vòng (tìm trong 8 m);
+#   - sau đó cứ đi 0,5 m hoặc quay 0,5 rad lại xử lý một scan: khớp với scan_buffer_size scan định vị gần
+#     nhất và với các chuỗi scan bản đồ ở gần; vị trí là trung bình có trọng số của các lần khớp;
+#   - chỉ giữ scan_buffer_size scan định vị gần nhất trong đồ thị, cũ hơn thì xoá. Bản đồ đã nạp không bị
+#     ghi lại (không serialize được ở chế độ này).
+#
+# Chọn tham số (Phase 5): 12 lần thử hội tụ trên bag survey_1 (home, giữa L1, giữa L2; mỗi chỗ 4 hướng
+# lệch 0,5 m và 15° đặt qua /initialpose; đạt = hội tụ <= 5 m và sau đó <= 10 cm, <= 2°):
+#   y hệt mapping 2/12 -> + chuỗi gần >= 3 6/12 -> + buffer 3 7/12 -> + cửa sổ ±0,5 m 10/12
+#   -> + lưới góc thô 1° 12/12 (bộ dưới đây). Bám vị trí cả lộ trình trên 3 bag: ATE 1,2-1,3 cm.
+# Mọi tham số khớp scan khác (smear 0,02, bước góc tinh 0,05°, phạt...) vẫn lấy từ slam_mapping.yaml.
+
+slam_toolbox:
+  ros__parameters:
+    mode: localization                    # [ĐỔI so với slam_mapping.yaml] mapping -> localization
+    use_map_saver: false                  # [ĐỔI] chế độ localization không lưu bản đồ (node cũng tự tắt)
+    enable_interactive_mode: false        # [ĐỔI] node tự tắt ở chế độ localization; ghi rõ cho khỏi nhầm
+
+    loop_match_minimum_chain_size: 3      # [ĐỔI] mapping 10 (như file mẫu localization của gói: 3). Cũng là
+                                          # độ dài tối thiểu của chuỗi scan bản đồ để nối vào scan định vị
+                                          # (LinkNearChains). Đỉnh bản đồ cách nhau ~0,9 m, trong bán kính
+                                          # 1,5 m chỉ có 3-4 đỉnh mỗi lượt quét, nên với 10 thì scan định vị
+                                          # gần như không bao giờ được nối vào bản đồ: chỉ khớp với chính các
+                                          # scan định vị trước (đã lệch) và giữ nguyên độ lệch
+    scan_buffer_size: 3                   # [ĐỔI] mapping 40 (file mẫu localization: 3). Số scan định vị giữ
+                                          # lại; ít thì lần khớp với scan định vị cũ (mang độ lệch cũ) nặng ký
+                                          # ít hơn so với lần khớp với bản đồ
+    correlation_search_space_dimension: 1.0  # [ĐỔI] mapping 0,5 (cửa sổ ±0,25 m). Lần khớp đầu sau khi đặt
+                                          # vị trí chỉ tìm trong cửa sổ này: lệch 0,3-0,4 m mỗi trục (bài
+                                          # thử ROADMAP) nằm ngoài ±0,25 m. ±0,5 m bao được
+    coarse_angle_resolution: 0.01745      # [ĐỔI] mapping 0,0349 (2°). Lưới góc thô 1°: lệch 15° rơi giữa
+                                          # hai mắt lưới 2° thì lần khớp tinh (±1°) hay dừng ở ~0,8° lệch,
+                                          # rồi giữ lâu (lần thử L2 cuối cùng không đạt với 2°)
+    # KHÔNG đặt check_min_dist_and_heading_precisely: true (giữ false như mapping). Với false, bộ lọc trước
+    # của slam_toolbox chỉ xét quãng đường (>= 0,8 x 0,5 m, rồi Karto lại đòi 0,5 m), nên thực tế xử lý mỗi
+    # ~0,9 m và KHÔNG xử lý scan khi quay tại chỗ. true thì xử lý cả khi quay tại chỗ (mỗi 0,5 rad), hội tụ
+    # nhỉnh hơn một chút, nhưng làm lộ lỗi của slam_toolbox 2.8.5: lúc robot quay tại chỗ trong ô gạch
+    # chéo, vị trí định vị thỉnh thoảng nhảy về đúng (0; 0), hướng vẫn đúng, rồi giữ ở đó (3/3 bag chạy cả
+    # lộ trình, thời điểm không lặp lại giữa các lần chạy; biên bản Phase 5). Với false: 0 lần trên 3 bag.
