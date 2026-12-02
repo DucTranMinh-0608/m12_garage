@@ -1,0 +1,19 @@
+# Sản phẩm build của colcon (bản native; bản Docker build vào *_docker/, xem docker/entrypoint.sh)
+build/
+install/
+log/
+build_docker/
+install_docker/
+log_docker/
+.colcon_docker.lock
+
+# File cấu hình chỉ dùng trên một máy (DISPLAY, XAUTHORITY, engine ogre...): không commit
+*.local.*
+
+# Rosbag và kết quả chạy SLAM trên bag (bản đồ nháp, quỹ đạo) lưu ngoài git
+bags/
+results/
+*.mcap
+*.db3
+
+__pycache__/

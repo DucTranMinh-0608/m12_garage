@@ -1,0 +1,28 @@
+# Kịch bản "xe thay đổi" của Phase 5 (slam/docs/ROADMAP.md D5): đổi 10/28 vị trí xe (36%) lúc mô phỏng
+# đang chạy, để thử định vị trên bản đồ b2_garage (quét khi xe đỗ như worlds/parking.sdf).
+# Đọc bởi scripts/change_cars.py: gỡ bằng service /world/parking/remove, thêm bằng /world/parking/create.
+# KHÔNG sửa worlds/parking.sdf; tắt mô phỏng là world trở lại như cũ.
+#
+# Tên ô theo worlds/parking.sdf: dãy A (sát tường bắc, y ~ 32), B (bắc dải giữa, y ~ 20,5), C (nam dải
+# giữa, y ~ 15), D (sát tường nam, y ~ 2,7). Ô trống trong world gốc: A04 A08 A11, B03 B06, C02 C05,
+# D03 D07 D11.
+#
+# Chọn dồn quanh giữa hầm (x 18-28), nơi có hai điểm thử hội tụ giữa lối đi L1, L2 (x = 22,8):
+#   - 3 xe "dời chỗ" sang ô bên cạnh: B04 -> B03, C04 -> C05, D06 -> D07;
+#   - 2 xe "ra về": A06, B07;
+#   - 2 xe "mới vào": A08, D11.
+# Tổng: 5 ô mất xe + 5 ô có xe mới = 10 vị trí đổi.
+#
+# Toạ độ xe thêm: cùng y, cùng hướng với xe cùng mẫu ở cùng dãy trong world gốc, nên khoảng hở với lộ
+# trình quét giống các xe đã có. Đã kiểm khoảng hở với lộ trình survey bằng hộp va chạm (biên bản
+# Phase 5): nhỏ nhất vẫn như world gốc.
+
+world: parking
+remove: [car_A06, car_B04, car_B07, car_C04, car_D06]
+add:
+  # tên       mẫu (models/vehicles/)   x, y, yaw (rad); z = 0
+  - {name: car_A08, model: b_black,   pose: [27.0, 32.27, -1.570796]}   # như car_A09 (b_black)
+  - {name: car_B03, model: vf6_red,   pose: [18.95, 20.27, 1.570796]}   # xe car_B04 dời sang
+  - {name: car_C05, model: vf6_red,   pose: [26.65, 15.33, -1.570796]}  # xe car_C04 dời sang
+  - {name: car_D07, model: suv_white, pose: [24.2, 2.84, 1.570796]}     # xe car_D06 dời sang
+  - {name: car_D11, model: mpv_white, pose: [35.4, 2.63, 1.570796]}     # như car_D09 (mpv_white)

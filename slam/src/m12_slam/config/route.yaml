@@ -1,0 +1,97 @@
+# Lộ trình cố định để ghi dữ liệu SLAM (slam/docs/ROADMAP.md D10, Phase 3). Đọc bởi scripts/drive_route.py.
+#
+# Toạ độ khung world Gazebo (m), tức cũng là khung map (D6). Robot xuất phát ở home (42,0; 3,0), yaw 0.
+# drive_route.py quay tại chỗ về hướng điểm kế tiếp rồi chạy thẳng tới điểm, bám vị trí bằng ground
+# truth. Đây KHÔNG phải bộ điều hướng: không dùng bản đồ, không tránh vật cản. Đã kiểm với hộp va chạm
+# của xe, cột, tường, tủ robot trong SDF (footprint 0,8 x 0,6 m): lộ trình survey hở ít nhất 1,0 m khi
+# chạy thẳng, 0,67 m khi quay tại chỗ (bán kính quét 0,63 m).
+#
+# Bố cục hầm (models/parking_structure/model.sdf, ảnh sàn floor_row_*.png):
+#   lối đi L1  y 23,6-29,6 (tâm 26,6), mũi tên sàn hướng đông
+#   lối đi L2  y 6,0-12,0  (tâm 9,0),  mũi tên sàn hướng tây
+#   vùng rẽ tây x 0-6 (tâm 3,0); vùng rẽ đông x 39,6-45,6 (tâm 42,6)
+#   lối vào    tường bắc, x 0,5-5,5 (y = 34,6)
+#   ô gạch chéo (làn robot, rộng 1,9 m, sâu 5,5 m):
+#     dãy B, vào từ L1: x tâm 6,95 / 11,75 / 16,55 / 21,35 / 26,15 / 30,95 / 35,75; y 18,1-23,6 (tâm 20,85)
+#     dãy C, vào từ L2: x tâm 9,85 / 14,65 / 19,45 / 24,25 / 29,05 / 33,85 / 38,65; y 12,0-17,5 (tâm 14,75)
+#
+# Mỗi lộ trình là danh sách tên đoạn (segments) nối liền nhau. Chiều đi theo mũi tên sàn: L2 đi tây,
+# vùng rẽ tây đi bắc, L1 đi đông, vùng rẽ đông đi nam.
+
+speed: 0.5              # m/s, tốc độ trên đoạn thẳng (ROADMAP Phase 3: <= 0,5 m/s)
+max_angular: 0.5        # rad/s, tốc độ quay lớn nhất (ROADMAP Phase 3: <= 0,5 rad/s)
+goal_tolerance: 0.10    # m, khoảng cách coi là tới điểm
+
+segments:
+  # L2 từ vùng rẽ đông sang vùng rẽ tây, ghé 7 ô gạch chéo dãy C: vào tới tâm ô, quay đầu, ra lại L2.
+  l2_c_cells:
+    - [42.6, 9.0]
+    - [38.65, 9.0]
+    - [38.65, 14.75]
+    - [38.65, 9.0]
+    - [33.85, 9.0]
+    - [33.85, 14.75]
+    - [33.85, 9.0]
+    - [29.05, 9.0]
+    - [29.05, 14.75]
+    - [29.05, 9.0]
+    - [24.25, 9.0]
+    - [24.25, 14.75]
+    - [24.25, 9.0]
+    - [19.45, 9.0]
+    - [19.45, 14.75]
+    - [19.45, 9.0]
+    - [14.65, 9.0]
+    - [14.65, 14.75]
+    - [14.65, 9.0]
+    - [9.85, 9.0]
+    - [9.85, 14.75]
+    - [9.85, 9.0]
+    - [3.0, 9.0]
+  # Vùng rẽ tây lên bắc, ghé lối vào (dừng trong hầm, cách mép tường bắc 1,6 m), quay đầu về L1.
+  west_entrance:
+    - [3.0, 33.0]
+    - [3.0, 26.6]
+  # L1 từ vùng rẽ tây sang vùng rẽ đông, ghé 7 ô gạch chéo dãy B.
+  l1_b_cells:
+    - [6.95, 26.6]
+    - [6.95, 20.85]
+    - [6.95, 26.6]
+    - [11.75, 26.6]
+    - [11.75, 20.85]
+    - [11.75, 26.6]
+    - [16.55, 26.6]
+    - [16.55, 20.85]
+    - [16.55, 26.6]
+    - [21.35, 26.6]
+    - [21.35, 20.85]
+    - [21.35, 26.6]
+    - [26.15, 26.6]
+    - [26.15, 20.85]
+    - [26.15, 26.6]
+    - [30.95, 26.6]
+    - [30.95, 20.85]
+    - [30.95, 26.6]
+    - [35.75, 26.6]
+    - [35.75, 20.85]
+    - [35.75, 26.6]
+    - [42.6, 26.6]
+  # Vùng rẽ đông xuống nam, về home.
+  east_home:
+    - [42.6, 9.0]
+    - [42.0, 3.0]
+  # Vòng trơn, không ghé.
+  l2:
+    - [42.6, 9.0]
+    - [3.0, 9.0]
+  west:
+    - [3.0, 26.6]
+  l1:
+    - [42.6, 26.6]
+
+routes:
+  # Lộ trình quét chính (Phase 3): 2 vòng khép kín home -> L2 -> vùng rẽ tây -> L1 -> vùng rẽ đông -> home.
+  # Vòng 1 ghé 14 ô gạch chéo và lối vào; vòng 2 đi trơn để khép vòng lần nữa. 427 m tính từ home.
+  survey: [l2_c_cells, west_entrance, l1_b_cells, east_home, l2, west, l1, east_home]
+  # Một vòng trơn (127 m tính từ home), để thử nhanh.
+  loop: [l2, west, l1, east_home]

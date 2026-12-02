@@ -1,0 +1,44 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>m12_slam</name>
+  <version>0.1.0</version>
+  <description>SLAM 2D (slam_toolbox) cho hầm B2: cấu hình, lộ trình quét cố định, ghi rosbag, lập bản đồ trực tiếp và từ rosbag, lưu bản đồ; đánh giá bản đồ so với ground truth và SDF, chọn bản đồ bàn giao; định vị (slam_toolbox localization) trên bản đồ đã lưu.</description>
+  <maintainer email="wag06082005@gmail.com">minhduc</maintainer>
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <!-- posegraph_dump (C++): đọc posegraph bằng thư viện Karto của slam_toolbox -->
+  <build_depend>slam_toolbox</build_depend>
+  <build_depend>rclcpp_lifecycle</build_depend>
+  <build_depend>eigen</build_depend>
+  <build_depend>libboost-serialization-dev</build_depend>
+  <build_depend>tbb</build_depend>
+
+  <exec_depend>m12_description</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>lifecycle_msgs</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>slam_toolbox</exec_depend>
+  <exec_depend>nav2_map_server</exec_depend>
+  <exec_depend>rosbag2</exec_depend>
+  <exec_depend>rosbag2_storage_mcap</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>tf2_msgs</exec_depend>
+  <exec_depend>geometry_msgs</exec_depend>
+  <exec_depend>nav_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <!-- evaluate.py, gt_map_from_sdf.py, export_map.py -->
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-scipy</exec_depend>
+  <exec_depend>python3-pil</exec_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

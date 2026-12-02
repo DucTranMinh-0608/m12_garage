@@ -1,0 +1,263 @@
+<?xml version="1.0"?>
+<!--
+  Robot mô phỏng m12_robot cho SLAM hầm B2 (slam/docs/ROADMAP.md mục 4).
+
+  Vi sai 2 bánh + 1 bánh tự lựa (cầu ma sát 0). Thân 0,8 × 0,5 × 0,2 m, 25 kg; footprint 0,8 × 0,6 m
+  (tính cả bánh), từ x = -0,55 đến +0,25 quanh trục bánh. Bánh bán kính 0,1 m, cách nhau 0,55 m.
+  Lidar 2D trên cột, mặt quét cao 0,60 m. IMU 100 Hz. Chỉ khối cơ bản, không mesh.
+
+  Frame (REP-105):
+    base_footprint  trên sàn, ngay dưới tâm trục bánh (tâm quay). Gốc model trong Gazebo.
+    base_link       tâm trục bánh, cao 0,1 m.
+    lidar_link      tâm mặt quét, (0; 0; 0,60) so với base_footprint.
+    imu_link        (0; 0; 0,16) so với base_footprint.
+    left_wheel_link, right_wheel_link, caster_link.
+
+  Topic phía Gazebo (bridge sang ROS: config/robot_bridge.yaml):
+    /cmd_vel (vào), /odom (wheel_odom -> base_footprint), /m12_robot/tf (-> ROS /tf),
+    /scan_full (2880 tia, scan_decimator.py -> /scan 360 tia), /imu, /joint_states,
+    /ground_truth/odom (vị trí thật ở khung world, chỉ để chấm điểm).
+
+  Khi Gazebo đổi URDF sang SDF, các link nối bằng khớp fixed được gộp vào base_footprint; sensor
+  vẫn đúng vị trí và gz_frame_id giữ tên frame trong message.
+-->
+<robot name="m12_robot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+
+  <!-- Thân -->
+  <xacro:property name="body_len" value="0.8"/>
+  <xacro:property name="body_wid" value="0.5"/>
+  <xacro:property name="body_hgt" value="0.2"/>
+  <xacro:property name="body_mass" value="25.0"/>
+  <xacro:property name="body_x" value="-0.15"/>       <!-- tâm thân so với trục bánh -->
+  <xacro:property name="body_z" value="0.16"/>        <!-- tâm thân so với sàn -->
+  <!-- Bánh -->
+  <xacro:property name="wheel_r" value="0.1"/>
+  <xacro:property name="wheel_w" value="0.05"/>
+  <xacro:property name="wheel_sep" value="0.55"/>
+  <xacro:property name="wheel_mass" value="1.5"/>
+  <!-- Bánh tự lựa -->
+  <xacro:property name="caster_r" value="0.05"/>
+  <xacro:property name="caster_x" value="-0.45"/>
+  <!-- Cảm biến -->
+  <xacro:property name="lidar_z" value="0.60"/>
+  <xacro:property name="imu_z" value="0.16"/>
+  <!-- Giới hạn (DiffDrive) -->
+  <xacro:property name="v_max" value="1.0"/>
+  <xacro:property name="w_max" value="1.5"/>
+  <xacro:property name="a_max" value="1.0"/>
+  <xacro:property name="alpha_max" value="2.0"/>
+
+  <xacro:property name="base_z" value="${wheel_r}"/>  <!-- base_link so với base_footprint -->
+
+  <material name="orange"><color rgba="0.9 0.45 0.1 1"/></material>
+  <material name="black"><color rgba="0.1 0.1 0.1 1"/></material>
+  <material name="dark"><color rgba="0.15 0.15 0.18 1"/></material>
+  <material name="grey"><color rgba="0.5 0.5 0.55 1"/></material>
+
+  <!-- ===================== Link và khớp ===================== -->
+
+  <link name="base_footprint"/>
+
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${base_z}" rpy="0 0 0"/>
+  </joint>
+
+  <link name="base_link">
+    <inertial>
+      <origin xyz="${body_x} 0 ${body_z - base_z}" rpy="0 0 0"/>
+      <mass value="${body_mass}"/>
+      <inertia ixx="${body_mass / 12 * (body_wid**2 + body_hgt**2)}" ixy="0" ixz="0"
+               iyy="${body_mass / 12 * (body_len**2 + body_hgt**2)}" iyz="0"
+               izz="${body_mass / 12 * (body_len**2 + body_wid**2)}"/>
+    </inertial>
+    <visual>
+      <origin xyz="${body_x} 0 ${body_z - base_z}" rpy="0 0 0"/>
+      <geometry><box size="${body_len} ${body_wid} ${body_hgt}"/></geometry>
+      <material name="orange"/>
+    </visual>
+    <collision>
+      <origin xyz="${body_x} 0 ${body_z - base_z}" rpy="0 0 0"/>
+      <geometry><box size="${body_len} ${body_wid} ${body_hgt}"/></geometry>
+    </collision>
+    <!-- Cột gắn lidar: từ mặt trên thân (0,26 m) tới dưới đầu lidar (0,57 m) -->
+    <visual>
+      <origin xyz="0 0 ${(0.26 + 0.57) / 2 - base_z}" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.02" length="${0.57 - 0.26}"/></geometry>
+      <material name="grey"/>
+    </visual>
+  </link>
+
+  <xacro:macro name="wheel" params="side y">
+    <joint name="${side}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${side}_wheel_link"/>
+      <origin xyz="0 ${y} 0" rpy="${-pi / 2} 0 0"/>
+      <axis xyz="0 0 1"/>   <!-- trục z của bánh = +y của robot: quay dương thì robot tiến -->
+    </joint>
+    <link name="${side}_wheel_link">
+      <inertial>
+        <mass value="${wheel_mass}"/>
+        <inertia ixx="${wheel_mass / 12 * (3 * wheel_r**2 + wheel_w**2)}" ixy="0" ixz="0"
+                 iyy="${wheel_mass / 12 * (3 * wheel_r**2 + wheel_w**2)}" iyz="0"
+                 izz="${wheel_mass / 2 * wheel_r**2}"/>
+      </inertial>
+      <visual>
+        <geometry><cylinder radius="${wheel_r}" length="${wheel_w}"/></geometry>
+        <material name="black"/>
+      </visual>
+      <!-- Collision là cầu cùng bán kính: chạm sàn đúng một điểm dưới tâm bánh. Với hình trụ,
+           Gazebo (dartsim) đặt điểm tiếp xúc ở mép trong của bánh, khoảng cách bánh hiệu dụng
+           còn 0,50 m thay vì 0,55 m và robot quay nhiều hơn odom khoảng 10% (Phase 2). -->
+      <collision>
+        <geometry><sphere radius="${wheel_r}"/></geometry>
+      </collision>
+    </link>
+    <gazebo reference="${side}_wheel_link">
+      <mu1>1.0</mu1>
+      <mu2>1.0</mu2>
+    </gazebo>
+  </xacro:macro>
+  <xacro:wheel side="left" y="${wheel_sep / 2}"/>
+  <xacro:wheel side="right" y="${-wheel_sep / 2}"/>
+
+  <!-- Bánh tự lựa: cầu ma sát 0, chạm sàn -->
+  <joint name="caster_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="caster_link"/>
+    <origin xyz="${caster_x} 0 ${caster_r - base_z}" rpy="0 0 0"/>
+  </joint>
+  <link name="caster_link">
+    <visual>
+      <geometry><sphere radius="${caster_r}"/></geometry>
+      <material name="black"/>
+    </visual>
+    <collision>
+      <geometry><sphere radius="${caster_r}"/></geometry>
+    </collision>
+  </link>
+  <gazebo reference="caster_link">
+    <mu1>0.0</mu1>
+    <mu2>0.0</mu2>
+  </gazebo>
+
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="0 0 ${lidar_z - base_z}" rpy="0 0 0"/>
+  </joint>
+  <link name="lidar_link">
+    <!-- Đầu lidar bán kính 0,04 m < tầm tối thiểu 0,12 m, nên tia không chạm chính nó -->
+    <visual>
+      <geometry><cylinder radius="0.04" length="0.06"/></geometry>
+      <material name="dark"/>
+    </visual>
+  </link>
+
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="imu_link"/>
+    <origin xyz="0 0 ${imu_z - base_z}" rpy="0 0 0"/>
+  </joint>
+  <link name="imu_link"/>
+
+  <!-- ===================== Cảm biến ===================== -->
+
+  <!-- Render 2880 tia rồi lấy mỗi tia thứ 8 ra /scan 360 tia: gpu_lidar chếch xuống nửa texel
+       cubemap, 360 tia thì chếch 0,448°, 2880 tia còn 0,055° (ROADMAP bài học 2). -->
+  <gazebo reference="lidar_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <topic>/scan_full</topic>
+      <gz_frame_id>lidar_link</gz_frame_id>
+      <update_rate>10</update_rate>
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <lidar>
+        <scan>
+          <horizontal>
+            <samples>2880</samples>
+            <resolution>1</resolution>
+            <min_angle>-3.141593</min_angle>
+            <max_angle>3.139411</max_angle>   <!-- pi - 2*pi/2880 -->
+          </horizontal>
+          <vertical>
+            <samples>1</samples>
+            <resolution>1</resolution>
+            <min_angle>0</min_angle>
+            <max_angle>0</max_angle>
+          </vertical>
+        </scan>
+        <range>
+          <min>0.12</min>
+          <max>20.0</max>
+          <resolution>0.01</resolution>
+        </range>
+        <noise>
+          <type>gaussian</type>
+          <mean>0</mean>
+          <stddev>0.01</stddev>
+        </noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <gazebo reference="imu_link">
+    <sensor name="imu" type="imu">
+      <topic>/imu</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+      <update_rate>100</update_rate>
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+    </sensor>
+  </gazebo>
+
+  <!-- ===================== Plugin Gazebo ===================== -->
+
+  <gazebo>
+    <!-- Odometry bánh xe: wheel_odom -> base_footprint. Gốc wheel_odom là chỗ robot được thả;
+         launch phát TF tĩnh odom -> wheel_odom bằng đúng vị trí thả (D6). 50 Hz chia hết
+         200 Hz của bước mô phỏng 5 ms. -->
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>left_wheel_joint</left_joint>
+      <right_joint>right_wheel_joint</right_joint>
+      <wheel_separation>${wheel_sep}</wheel_separation>
+      <wheel_radius>${wheel_r}</wheel_radius>
+      <topic>/cmd_vel</topic>
+      <odom_topic>/odom</odom_topic>
+      <tf_topic>/m12_robot/tf</tf_topic>
+      <frame_id>wheel_odom</frame_id>
+      <child_frame_id>base_footprint</child_frame_id>
+      <odom_publish_frequency>50</odom_publish_frequency>
+      <max_linear_velocity>${v_max}</max_linear_velocity>
+      <min_linear_velocity>${-v_max}</min_linear_velocity>
+      <max_angular_velocity>${w_max}</max_angular_velocity>
+      <min_angular_velocity>${-w_max}</min_angular_velocity>
+      <max_linear_acceleration>${a_max}</max_linear_acceleration>
+      <min_linear_acceleration>${-a_max}</min_linear_acceleration>
+      <max_angular_acceleration>${alpha_max}</max_angular_acceleration>
+      <min_angular_acceleration>${-alpha_max}</min_angular_acceleration>
+    </plugin>
+
+    <!-- Góc quay bánh cho robot_state_publisher. Mặc định plugin phát mỗi bước (200 Hz). -->
+    <plugin filename="gz-sim-joint-state-publisher-system"
+            name="gz::sim::systems::JointStatePublisher">
+      <topic>/joint_states</topic>
+      <joint_name>left_wheel_joint</joint_name>
+      <joint_name>right_wheel_joint</joint_name>
+      <update_rate>50</update_rate>
+    </plugin>
+
+    <!-- Ground truth, CHỈ để chấm điểm SLAM: vị trí thật của base_footprint ở khung world.
+         TF của plugin này (/ground_truth/tf) cố ý không bridge sang ROS. -->
+    <plugin filename="gz-sim-odometry-publisher-system"
+            name="gz::sim::systems::OdometryPublisher">
+      <odom_frame>world</odom_frame>
+      <robot_base_frame>base_footprint</robot_base_frame>
+      <odom_topic>/ground_truth/odom</odom_topic>
+      <tf_topic>/ground_truth/tf</tf_topic>
+      <odom_publish_frequency>50</odom_publish_frequency>
+      <dimensions>3</dimensions>
+    </plugin>
+  </gazebo>
+</robot>

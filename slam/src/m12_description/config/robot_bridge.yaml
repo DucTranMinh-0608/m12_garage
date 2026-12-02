@@ -1,0 +1,53 @@
+# Bridge của robot m12_robot (ros_gz_bridge parameter_bridge), chạy bởi launch/robot.launch.py.
+# Tên topic phía Gazebo đặt trong urdf/m12_robot.urdf.xacro. /clock nằm ở garage_bridge.yaml.
+
+# Lệnh vận tốc vào DiffDrive (D8: Twist, không stamped). Robot giữ lệnh cuối tới khi có lệnh mới.
+- ros_topic_name: "/cmd_vel"
+  gz_topic_name: "/cmd_vel"
+  ros_type_name: "geometry_msgs/msg/Twist"
+  gz_type_name: "gz.msgs.Twist"
+  direction: ROS_TO_GZ
+
+# Odometry bánh xe: header wheel_odom, child base_footprint, 50 Hz.
+- ros_topic_name: "/odom"
+  gz_topic_name: "/odom"
+  ros_type_name: "nav_msgs/msg/Odometry"
+  gz_type_name: "gz.msgs.Odometry"
+  direction: GZ_TO_ROS
+
+# TF wheel_odom -> base_footprint của DiffDrive. Các TF còn lại: robot_state_publisher và TF tĩnh
+# odom -> wheel_odom trong launch.
+- ros_topic_name: "/tf"
+  gz_topic_name: "/m12_robot/tf"
+  ros_type_name: "tf2_msgs/msg/TFMessage"
+  gz_type_name: "gz.msgs.Pose_V"
+  direction: GZ_TO_ROS
+
+# Lidar 2880 tia, frame lidar_link. scripts/scan_decimator.py lấy mỗi tia thứ 8 ra /scan.
+- ros_topic_name: "/scan_full"
+  gz_topic_name: "/scan_full"
+  ros_type_name: "sensor_msgs/msg/LaserScan"
+  gz_type_name: "gz.msgs.LaserScan"
+  direction: GZ_TO_ROS
+
+# IMU 100 Hz, frame imu_link.
+- ros_topic_name: "/imu"
+  gz_topic_name: "/imu"
+  ros_type_name: "sensor_msgs/msg/Imu"
+  gz_type_name: "gz.msgs.IMU"
+  direction: GZ_TO_ROS
+
+# Góc quay bánh (50 Hz) cho robot_state_publisher.
+- ros_topic_name: "/joint_states"
+  gz_topic_name: "/joint_states"
+  ros_type_name: "sensor_msgs/msg/JointState"
+  gz_type_name: "gz.msgs.Model"
+  direction: GZ_TO_ROS
+
+# Ground truth, CHỈ để chấm điểm: vị trí thật của base_footprint ở khung world (header "world").
+# Node SLAM, định vị, Nav không được đọc topic này. /ground_truth/tf cố ý không bridge.
+- ros_topic_name: "/ground_truth/odom"
+  gz_topic_name: "/ground_truth/odom"
+  ros_type_name: "nav_msgs/msg/Odometry"
+  gz_type_name: "gz.msgs.Odometry"
+  direction: GZ_TO_ROS
