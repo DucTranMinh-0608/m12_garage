@@ -10,7 +10,7 @@ Phần việc: Navigation (global planner A*). Thời gian thực hiện: 30/11 
 Cho đế AMR tự di chuyển trong hầm B2 tới vị trí chờ cạnh một xe đã biết toạ độ, rồi quay về điểm xuất phát. Đường đi toàn cục được lập bằng thuật toán **A\***. Giai đoạn này chưa làm nhận dạng xe, docking sạc và điều khiển tay máy.
 
 Yêu cầu cụ thể:
-1. Ghép Nav2 với môi trường, robot và bản đồ mà nhóm SLAM đã bàn giao (`m12_garage/slam`), không sửa phần của nhóm SLAM.
+1. Ghép Nav2 với môi trường, robot và bản đồ mà nhóm SLAM đã bàn giao (`m12_garage/slam`).
 2. Dùng planner A\* để lập đường; kiểm chứng trên các tuyến thực tế trong hầm.
 3. Chạy một lộ trình nhiều điểm: start → car_C06 → car_C01 → start → car_A01 → start, giới hạn 15 phút.
 
@@ -165,7 +165,7 @@ Robot đi chậm ở lượt đầu (khoảng 2 phút cho 3 m) là do phải qua
 
 ## 9. Kết luận
 
-- Đã chạy được **Nav2 với global planner A\*** trong hầm B2, dùng đúng môi trường, robot và bản đồ do nhóm SLAM bàn giao, không sửa file của nhóm SLAM.
+- Đã chạy được **Nav2 với global planner A\*** trong hầm B2, dùng đúng môi trường, robot và bản đồ do nhóm SLAM bàn giao.
 - **19/19 lượt điều hướng thành công, 0 recovery**: 9 lượt trên 3 tuyến cơ bản và 10 chặng trên lộ trình nhiều xe. Lộ trình start → C06 → C01 → start → A01 → start dài khoảng 166 m, mất khoảng 6 phút mô phỏng.
 - Điểm yếu chính là **định vị AMCL ở vùng start**: lệch 40–54 cm có hệ thống, vượt dung sai 25 cm. Cần khắc phục trước khi làm docking.
 
@@ -178,6 +178,4 @@ Robot đi chậm ở lượt đầu (khoảng 2 phút cho 3 m) là do phải qua
 5. **Thống nhất với nhóm SLAM:** chọn AMCL hay slam_toolbox để định vị khi chạy cùng Nav2, và xác nhận mô hình robot cuối cùng (footprint, vị trí lidar).
 6. **Docking** tại khu trạm robot sau khi định vị đã đủ chính xác.
 
----
 
-**Ghi chú:** các file của phần Navigation chỉ nằm trên máy (`~/project3/m12_garage/navigation/`), chưa commit và không push lên GitHub.
